@@ -459,6 +459,8 @@ export class LocalCore implements Core {
     let mode: "ai" | "real" = "real";
     if (a.ai) {
       try {
+        // generate only drives whatever project the Flow tab is on; open (or create, 0 credits) one first.
+        await this.project({ name: `${a.project} cover`, create: true });
         const { jobs } = (await this.generate({
           project: `${a.project}/cover`,
           scenes: [{ prompt: UPSCALE_PROMPT, type: "image", model: "Nano Banana Pro", aspect_ratio: "9:16", variants: 2, reference_images: [frame], download_quality: a.download_quality, max_credits: 0, retries: 1, dry_run: false }],

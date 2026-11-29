@@ -35,6 +35,7 @@ export class RemoteCore implements Core {
   set_key = (a: unknown) => call("set_key", a);
   continue_shot = (a: unknown) => call("continue_shot", a);
   agent = (a: unknown) => call("agent", a);
+  cover = (a: unknown) => call("cover", a);
   outputs = () => call("outputs", {});
 
   // Long waits are split up so no single HTTP request outlives fetch's header timeout.

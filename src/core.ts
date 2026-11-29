@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { assemble, localVoices, speakLocally } from "./assemble.js";
 import { GEMINI_VOICES, geminiKey, saveGeminiKey, speakWithGemini } from "./gemini.js";
 import { extractLastFrame } from "./chain.js";
+import { UPSCALE_PROMPT, buildCover, extractFrame, faceCheck, type CoverSpec } from "./cover.js";
 import { characterLook, createCharacter, downloadAsset, openOrCreateProject, trashAsset, editCharacter, getFlowState, listAssets, listCharacters, rememberCharacter, runAgentBatch, runContinue, runEdit, runGeneration } from "./flow.js";
 import { JobQueue, type Job } from "./queue.js";
 import { BIN, COMPUTER, IS_MAC, IS_WIN, moveToBin } from "./platform.js";
@@ -64,6 +65,22 @@ export const shapes = {
   generate: {
     project: z.string().min(1).describe("Folder name for the downloaded clips, e.g. 'HotelPromo'."),
     scenes: z.array(sceneSchema).min(1).max(100),
+  },
+  cover: {
+    project: z.string().min(1).describe("Output folder name, e.g. 'Tanvi_Sharma_Final'. The cover files land in <output>/<project>/cover/."),
+    video: z.string().min(1).describe("Absolute path of the 1080p master (or the raw footage) to take the hook frame from."),
+    hook_time: z.number().min(0).describe("Seconds into the video of the hook moment (the one the first 3 s open on). Pick it by story beat first, sharpness second."),
+    result: z.enum(["win", "loss"]),
+    tag: z.enum(["INDIA'S CHAMPIONS", "INDIA'S RISING STAR"]),
+    setup: z.string().min(1).max(34).describe("Small uppercase line with the REAL number, e.g. '16-58 DOWN IN FRAME 1'. No names."),
+    word: z.string().min(1).max(14).describe("ONE big word. A loss needs a forward word: NOT YET, STILL RISING, RISING, AGAIN, NEXT, COMING BACK, ONE STEP, SOON."),
+    event: z.string().min(1).describe("Strip label, e.g. 'WORLD FINAL'. No names."),
+    scores: z.array(z.object({ t: z.string().min(1), s: z.enum(["won", "lost"]) })).min(1).max(5).describe("Game scores in order; lost games are greyed (a loss needs at least one)."),
+    focus_x: z.number().min(0).max(1).optional().describe("Crop centre (0-1) when the video is 16:9. Default 0.5."),
+    second_photo: z.string().optional().describe("A second real photo of the athlete for the face gate (>= 0.35). Else second_time, else the second gate is skipped and the report says so."),
+    second_time: z.number().min(0).optional().describe("Seconds of a DIFFERENT shot of the same athlete in the same video, used as the second photo."),
+    ai: z.boolean().default(true).describe("false skips Flow and builds the cover from the sharpened real frame only."),
+    download_quality: z.enum(["original", "upscaled"]).default("upscaled"),
   },
   wait: {
     job_ids: z.array(z.string()).optional().describe("Job ids from a queued call, or the task_id of a call that answered still_working. Default: every queued job."),
@@ -231,6 +248,7 @@ export interface Core {
   set_key(a: Args<"set_key">): Promise<unknown>;
   continue_shot(a: Args<"continue_shot">): Promise<unknown>;
   agent(a: Args<"agent">): Promise<unknown>;
+  cover(a: Args<"cover">): Promise<unknown>;
   outputs(): Promise<unknown>;
 }
 
@@ -417,6 +435,61 @@ export class LocalCore implements Core {
       file_stem: this.nextStem(output_dir, "scene"),
     });
     return { output_dir, jobs: [jobView(job)] };
+  }
+
+  // One call: hook frame -> Nano Banana Pro x2 on the CLEAN frame (0 credits) -> face gate -> BTR layout. If Flow fails or both
+  // outputs fail the gate, the sharpened real frame goes into the same layout, so a cover always comes out and says which route it took.
+  async cover(a: Args<"cover">) {
+    const dir = join(projectDir(a.project), "cover");
+    const frame = join(dir, "hook_frame.png");
+    await extractFrame(a.video, a.hook_time, frame, a.focus_x ?? 0.5);
+    let second = a.second_photo;
+    if (!second && a.second_time !== undefined) {
+      second = join(dir, "second_frame.png");
+      await extractFrame(a.video, a.second_time, second, a.focus_x ?? 0.5);
+    }
+    const spec = (photo: string, out: string, mode: "ai" | "real"): CoverSpec => ({
+      photo, out, mode, result: a.result, tag: a.tag, setup: a.setup, word: a.word, focus_x: 0.5,
+      strip: { event: a.event, parts: a.scores },
+    });
+    const report: Record<string, unknown> = { frame, second_photo: second ?? null, second_gate: second ? "run" : "NOT run (no second photo)", tried: [] as unknown[] };
+    const tried = report.tried as unknown[];
+    let route: "flow-ai" | "real-frame" = "real-frame";
+    let photo = frame;
+    let mode: "ai" | "real" = "real";
+    if (a.ai) {
+      try {
+        const { jobs } = (await this.generate({
+          project: `${a.project}/cover`,
+          scenes: [{ prompt: UPSCALE_PROMPT, type: "image", model: "Nano Banana Pro", aspect_ratio: "9:16", variants: 2, reference_images: [frame], download_quality: a.download_quality, max_credits: 0, retries: 1, dry_run: false }],
+        })) as { jobs: { id: string }[] };
+        const job = this.queue.get(jobs[0].id)!;
+        while (job.status === "queued" || job.status === "running") await new Promise((r) => setTimeout(r, 3000));
+        if (job.status !== "done") throw new Error(job.error ?? `Flow job ${job.status}`);
+        const stills = job.files.filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
+        let best: { file: string; score: number } | undefined;
+        for (const f of stills) {
+          const r = await faceCheck(f, frame, second);
+          tried.push({ file: f, ...r });
+          if (r.pass && (!best || (r.score ?? 0) > best.score)) best = { file: f, score: r.score ?? 0 };
+        }
+        if (best) {
+          photo = best.file;
+          mode = "ai";
+          route = "flow-ai";
+        } else {
+          const unrun = (tried as { line: string }[]).find((t) => !/^(PASS|FAIL)/.test(t.line));
+          report.fallback_reason = !stills.length ? "Flow returned no image" : unrun ? `face check could not run (${unrun.line.slice(0, 120)})` : "both Flow outputs failed the face gate";
+        }
+      } catch (e) {
+        report.fallback_reason = `Flow: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    } else report.fallback_reason = "ai: false";
+    const out = join(dir, `${a.project}_cover.jpg`);
+    await buildCover(spec(photo, out, mode), join(dir, "cover_spec.json"));
+    Object.assign(report, { route, cover: out });
+    writeFileSync(join(dir, "cover_report.json"), JSON.stringify(report, null, 2));
+    return report;
   }
 
   async edit({ project, asset, prompt, download_quality }: Args<"edit">) {

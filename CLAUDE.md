@@ -32,7 +32,7 @@ Rebuild after code changes: `graphify update .`. Treat it as a map, not truth: c
   (prompt has no text/names; 0 credits, 2K) -> `btr_face_check.py` -> `btr_cover_build.py` letters the winner (both live in the btr-workflow repo, found at
   `../btr-workflow` or BTR_WORKFLOW_DIR; python via FLOW_MCP_PYTHON). Both outputs failing the gate, a Flow failure or a face check that cannot run falls back
   to the sharpened real frame in the same layout; `cover_report.json` names the route. Unit-checked with a stubbed queue (fallback, pass, policy block); the
-  live Flow run is still to do (0 credits, after 17:30 UK on the PC). Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
+  verified live 2026-11-29 (Tanvi final, 0 credits, 174 s, route flow-ai, face gate 0.87). The first run fell back ("no project is open"), so cover() now opens/creates the Flow project "<project> cover" before generate. Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
 
 ## Flow UI map (verified 2026-09-19, flow.google.com, Pro plan)
 

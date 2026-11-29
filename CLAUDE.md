@@ -31,8 +31,9 @@ Rebuild after code changes: `graphify update .`. Treat it as a map, not truth: c
 - `src/cover.ts` + `flow_cover` (2026-11-29): one call makes a BTR cover: hook frame from the master (ffmpeg) -> Nano Banana Pro x2 on the CLEAN frame
   (prompt has no text/names; 0 credits, 2K) -> `btr_face_check.py` -> `btr_cover_build.py` letters the winner (both live in the btr-workflow repo, found at
   `../btr-workflow` or BTR_WORKFLOW_DIR; python via FLOW_MCP_PYTHON). Both outputs failing the gate, a Flow failure or a face check that cannot run falls back
-  to the sharpened real frame in the same layout; `cover_report.json` names the route. Unit-checked with a stubbed queue (fallback, pass, policy block); the
-  live Flow run is still to do (0 credits, after 17:30 UK on the PC). Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
+  to the sharpened real frame in the same layout; `cover_report.json` names the route. Unit-checked with a stubbed queue (fallback, pass, policy block). Verified live 2026-11-29 on the PC
+  (0 credits, scratch MCP): flow-ai route, both stills passed the face gate (0.87 vs source), 174 s. First run fell back because it never opened a Flow
+  project; it now opens or creates "<project> cover" first (so the shared Flow tab moves there). Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
 
 ## Flow UI map (verified 2026-09-19, flow.google.com, Pro plan)
 

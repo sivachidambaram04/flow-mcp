@@ -178,6 +178,18 @@ server.registerTool(
 );
 
 server.registerTool(
+  "flow_cover",
+  {
+    title: "Make the premium cover in one call",
+    description:
+      "BTR cover, start to finish: grabs the hook frame from the video, has Nano Banana Pro upscale that CLEAN frame in Flow (x2, 2K, 0 credits, no text or names in the prompt), runs btr_face_check on both outputs, and letters the winner in the BTR layout (gold tag, BORN TO REPRESENT text wordmark, setup line, one big gold word, score strip). If Flow fails or both outputs fail the face gate it falls back to the sharpened real frame in the same layout, and the report says which route ran and the face scores. Loss covers need a forward word and greyed lost games. Needs the btr-workflow repo next to this one (or BTR_WORKFLOW_DIR), python with insightface, and ffmpeg. Do not run it between 06:00 and 17:30 UK if another agent uses Flow. Slow (a few minutes): returns still_working + task_id, collect with flow_wait.",
+    inputSchema: shapes.cover,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  (args) => reply(patient("flow_cover", core.cover(args))),
+);
+
+server.registerTool(
   "flow_edit",
   {
     title: "Edit an existing video",

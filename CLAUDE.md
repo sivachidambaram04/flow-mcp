@@ -28,6 +28,12 @@ Rebuild after code changes: `graphify update .`. Treat it as a map, not truth: c
   on is not acceptable: the next run must be able to do it through the tools. Map the selectors live, wire the
   feature in, rebuild, then carry on with the user's actual request.
 
+- `src/cover.ts` + `flow_cover` (2026-11-29): one call makes a BTR cover: hook frame from the master (ffmpeg) -> Nano Banana Pro x2 on the CLEAN frame
+  (prompt has no text/names; 0 credits, 2K) -> `btr_face_check.py` -> `btr_cover_build.py` letters the winner (both live in the btr-workflow repo, found at
+  `../btr-workflow` or BTR_WORKFLOW_DIR; python via FLOW_MCP_PYTHON). Both outputs failing the gate, a Flow failure or a face check that cannot run falls back
+  to the sharpened real frame in the same layout; `cover_report.json` names the route. Unit-checked with a stubbed queue (fallback, pass, policy block); the
+  live Flow run is still to do (0 credits, after 17:30 UK on the PC). Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
+
 ## Flow UI map (verified 2026-09-19, flow.google.com, Pro plan)
 
 - Flow lives at `flow.google.com/project/<uuid>`; signed-out redirects to `/about`.

@@ -35,6 +35,10 @@ Rebuild after code changes: `graphify update .`. Treat it as a map, not truth: c
   (0 credits, scratch MCP): flow-ai route, both stills passed the face gate (0.87 vs source), 174 s. First run fell back because it never opened a Flow
   project; it now opens or creates "<project> cover" first (so the shared Flow tab moves there). Covers keep the BORN TO REPRESENT text wordmark; the ban is only for video end blocks.
 
+- PRE-SPEND GATE (2026-12-02): `flow_generate` refuses a paid video scene without a `preflight` block that the prompt agrees with (src/preflight.ts; `continuity.json`
+  per project; docs/LESSONS.md lists every lesson and its check). `flow_clipcheck` (free) gives contact sheets + end/start SSIM. Reference copies need a design table
+  (docs/DESIGN_TABLE_TEMPLATE.md) and an approved proof test. `FLOW_MCP_PREFLIGHT=warn|off` only for deliberate overrides. Test: `node scripts/preflight-test.mjs` after build.
+
 ## Flow UI map (verified 2026-09-19, flow.google.com, Pro plan)
 
 - Flow lives at `flow.google.com/project/<uuid>`; signed-out redirects to `/about`.

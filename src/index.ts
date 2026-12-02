@@ -4,6 +4,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { LocalCore, shapes, type Core } from "./core.js";
 import { PLAYBOOK } from "./playbook.js";
+import { clipCheck } from "./clipcheck.js";
+import { z } from "zod";
 import { RemoteCore } from "./remote.js";
 import { PORT, startServer } from "./server.js";
 
@@ -106,6 +108,18 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   (args) => reply(core.generate(args)),
+);
+
+server.registerTool(
+  "flow_clipcheck",
+  {
+    title: "Check finished clips",
+    description:
+      "Free, local (ffmpeg). Makes a contact sheet per clip (8 frames) and scores how well each clip's last frame matches the next clip's first frame. Run it on every finished clip and LOOK at the sheets before approving or spending on the next one.",
+    inputSchema: { clips: z.array(z.string()).min(1).max(40).describe("Absolute paths of the clips, in play order."), out_dir: z.string().describe("Absolute folder for the sheets.") },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  (args) => reply(clipCheck(args.clips, args.out_dir)),
 );
 
 server.registerTool(

@@ -10,6 +10,7 @@ import { characterLook, createCharacter, downloadAsset, openOrCreateProject, tra
 import { JobQueue, type Job } from "./queue.js";
 import { BIN, COMPUTER, IS_MAC, IS_WIN, moveToBin } from "./platform.js";
 import { TECHNIQUES, techniqueById } from "./techniques.js";
+import { explain, gate, loadContinuity, preflightSchema } from "./preflight.js";
 
 export const OUTPUT_ROOT = process.env.FLOW_MCP_OUTPUT ?? join(homedir(), "flow-mcp-out");
 const words = (s: string) => s.split(/[^a-z0-9]+/i).filter((w) => w.length > 3).map((w) => w.toLowerCase());
@@ -48,6 +49,9 @@ const sceneSchema = z.object({
     .boolean()
     .optional()
     .describe("Set everything up in Flow (settings, frames, references, prompt), read Flow's credit quote, then clear the composer WITHOUT generating. Spends nothing; the job's note reports the quote and what was attached."),
+  preflight: preflightSchema
+    .optional()
+    .describe("REQUIRED on every paid video scene (not dry_run, not images): the pre-spend checklist. The call is refused, with nothing queued, if it is missing or the prompt contradicts it. See docs/LESSONS.md."),
   technique: z.string().optional().describe("Id from flow_techniques (e.g. 'orbit-360'); its exact phrase is appended to the prompt. One per scene."),
   reference_previous: z
     .boolean()
@@ -308,12 +312,14 @@ export class LocalCore implements Core {
     if (unknown) throw new Error(`Unknown technique "${unknown.technique}". Call flow_techniques for valid ids.`);
 
     const output_dir = projectDir(project);
+    const report = gate(scenes, loadContinuity(output_dir));
+    if (report.blocked) throw new Error(explain(report));
     // Continue numbering after whatever is already on disk or queued, so reruns never overwrite earlier scenes.
     const onDisk = existsSync(output_dir) ? readdirSync(output_dir).map((f) => Number(f.match(/^scene-(\d+)/)?.[1] ?? 0)) : [];
     const queued = this.queue.list().filter((j) => j.params.output_dir === output_dir).map((j) => Number(j.params.file_stem.match(/\d+/)?.[0] ?? 0));
     const offset = Math.max(0, ...onDisk, ...queued);
     const jobs: Job[] = [];
-    for (const [i, { chain_previous, reference_previous, technique, ...scene }] of scenes.entries()) {
+    for (const [i, { chain_previous, reference_previous, technique, preflight: _pf, ...scene }] of scenes.entries()) {
       const phrase = technique ? techniqueById(technique)!.phrase : "";
       // A referenced character must come out identical, not merely similar, so the scene says so explicitly. The
       // wording stays medium-neutral: the same lock has to serve a flat cartoon character and a photoreal avatar.
@@ -340,7 +346,8 @@ export class LocalCore implements Core {
         }),
       );
     }
-    return { output_dir, jobs: jobs.map(jobView) };
+    const warnings = report.scenes.flatMap((r) => [...r.warns, ...r.notes].map((w) => `Scene ${r.scene}: ${w}`));
+    return { output_dir, jobs: jobs.map(jobView), ...(warnings.length ? { preflight_warnings: warnings } : {}) };
   }
 
   async wait({ job_ids, timeout_seconds }: Args<"wait">) {

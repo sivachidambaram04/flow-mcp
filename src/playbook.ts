@@ -23,6 +23,7 @@ export const PLAYBOOK = {
     "For 9:16 social video set aspect_ratio on every scene.",
   ],
   continuity: [
+    "PRE-SPEND GATE: a paid video scene needs a `preflight` block (see docs/LESSONS.md); the call is refused otherwise. Run flow_clipcheck on every finished clip and look at the sheets before the next spend.",
     "chain_previous: true starts a scene on the last frame of the scene before it, giving one continuous take across clips.",
     "first_frame + last_frame makes Flow animate between two stills; generate both stills as free images first for controlled transitions.",
     "reference_images (max 3) keep a product or person consistent without fixing the first frame.",

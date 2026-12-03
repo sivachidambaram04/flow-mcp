@@ -19,6 +19,12 @@ async function ff(args: string[]) {
   }
 }
 
+async function duration(clip: string): Promise<number> {
+  const { stderr } = await ff(["-i", clip, "-f", "null", "-"]).catch((e) => ({ stderr: String(e.stderr ?? "") }));
+  const m = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 8;
+}
+
 async function frame(clip: string, at: "start" | "end", out: string) {
   await ff(at === "start" ? ["-y", "-i", clip, "-frames:v", "1", "-vf", "scale=320:-2", out] : ["-y", "-sseof", "-0.15", "-i", clip, "-update", "1", "-frames:v", "1", "-vf", "scale=320:-2", out]);
 }
@@ -45,7 +51,9 @@ export async function clipCheck(clips: string[], outDir: string) {
     ends.push(e);
     const sheet = join(outDir, `chk-${i + 1}-sheet.jpg`);
     // 8 frames across the clip: look at it, do not trust the prompt.
-    await ff(["-y", "-i", clip, "-vf", "fps=2,scale=240:-2,tile=8x1", "-frames:v", "1", sheet]);
+    // Spread over the WHOLE clip (a fixed fps only covered the first 4 s of a 6-10 s clip).
+    const dur = await duration(clip);
+    await ff(["-y", "-i", clip, "-vf", `fps=${(8 / Math.max(dur, 0.5)).toFixed(4)},scale=240:-2,tile=8x1`, "-frames:v", "1", sheet]);
     sheets.push(sheet);
   }
   for (let i = 0; i + 1 < clips.length; i++) {

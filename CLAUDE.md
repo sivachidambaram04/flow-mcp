@@ -39,6 +39,8 @@ Rebuild after code changes: `graphify update .`. Treat it as a map, not truth: c
   per project; docs/LESSONS.md lists every lesson and its check). `flow_clipcheck` (free) gives contact sheets + end/start SSIM. Reference copies need a design table
   (docs/DESIGN_TABLE_TEMPLATE.md) and an approved proof test. `FLOW_MCP_PREFLIGHT=warn|off` only for deliberate overrides. Test: `node scripts/preflight-test.mjs` after build.
 
+- FLOW ASPECT DROPDOWN (2026-12-06): the aspect control is now a dropdown button "Aspect ratio: 9:16" whose menu holds menuitemradio items like "9:16 Stories"; the old radio lookup failed and flow_cover fell back silently. `pickAspect()` in flow.ts handles both (radio first, then dropdown). Agent settings (`setAgentSettings`, imageAspect) still use the old radio lookup: not mapped live, so not changed.
+
 ## Flow UI map (verified 2026-09-19, flow.google.com, Pro plan)
 
 - Flow lives at `flow.google.com/project/<uuid>`; signed-out redirects to `/about`.

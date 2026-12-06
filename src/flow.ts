@@ -442,6 +442,22 @@ async function pickRadio(page: Page, name: string | RegExp): Promise<void> {
   }
 }
 
+// 2026-12-06: Flow replaced the aspect radios with a dropdown button "Aspect ratio: <x>" whose menu holds
+// menuitemradio items named "9:16 Stories", "3:4 Portrait" ... (found live; the old radio lookup failed every cover).
+async function pickAspect(page: Page, ratio: string): Promise<void> {
+  const radio = page.getByRole("radio", { name: ratio, exact: true }).first();
+  if (await radio.isVisible().catch(() => false)) return pickRadio(page, ratio); // older Flow UI
+  const trigger = page.getByRole("button", { name: /^Aspect ratio/ }).first();
+  if (!(await trigger.isVisible().catch(() => false))) await openSettings(page).catch(() => {});
+  if ((await trigger.textContent().catch(() => ""))?.trim() === ratio) return;
+  await trigger.click();
+  const item = page.getByRole("menuitemradio", { name: new RegExp(`^${ratio}\\b`) }).first();
+  await item.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  if (!(await item.isVisible().catch(() => false))) throw new Error(`Flow has no "${ratio}" aspect option for the current mode/model.`);
+  await item.click();
+  await pause(page, 500);
+}
+
 // Image jobs use the newest Nano Banana unless another model is named (the user's call, 2026-10-13: "should always
 // default to latest"). The menu then held Nano Banana Pro, 2 Lite and 2.1 - the plain "Nano Banana 2" was gone, and
 // asking for it by name picked whichever came first. The newest is the highest version number that is not a Lite model,
@@ -495,7 +511,7 @@ async function applySettings(page: Page, job: Job): Promise<number> {
   await openSettings(page);
   await pickRadio(page, s.type === "image" ? "Image" : "Video");
   if (s.type === "video") await pickRadio(page, framesMode ? "Frames" : "Ingredients");
-  if (s.aspect_ratio) await pickRadio(page, s.aspect_ratio);
+  if (s.aspect_ratio) await pickAspect(page, s.aspect_ratio);
   const model = s.type === "image" && LEGACY_IMAGE_MODEL.test(s.model ?? "") ? LATEST_IMAGE_MODEL : s.model;
   if (model) await pickModel(page, model);
   if (s.type === "video" && s.resolution) await pickRadio(page, new RegExp(`^${s.resolution}`));
